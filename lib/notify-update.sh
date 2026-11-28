@@ -14,11 +14,13 @@
 # the URL. Critical urgency, so it stays on screen until it's clicked or
 # closed (Ubuntu's otherwise shrink away after a moment). Waits for that, so
 # update_check.py starts it on its own with systemd-run.
-# On GNOME it's shown by notify-dbus.py, straight over D-Bus: there
-# notify-send drops the buttons ("Actions are not supported"), although GNOME
-# shows them. Clicking the notification itself there is "What's new" (its
-# "default" action; only on GNOME, as other desktops can draw it as a button
-# of its own), so a stray click never starts an install.
+# Shown by notify-dbus.py, straight over D-Bus, on every desktop but Budgie:
+# on Ubuntu 26.04 and Mint 27 AppArmor stops notify-send asking the desktop
+# what it supports, so it drops the buttons ("Actions are not supported"),
+# although GNOME and Cinnamon show them. notify-send is the fallback. On
+# GNOME, clicking the notification itself is "What's new" (its "default"
+# action; only there, as other desktops can draw it as a button of its own),
+# so a stray click never starts an install.
 # Shipped in both packages (the driver's copy is used when only it is
 # installed).
 # NOTIFY_KIND=reinstall (update_check.py --release-check, after a release
@@ -79,11 +81,17 @@ if [[ -n "$version" && -f "$HERE/update_check.py" ]] \
 fi
 [[ -n "$url" ]] && acts+=("whatsnew=$page_label")
 
-# GNOME (Ubuntu's is ubuntu:GNOME; not Budgie, budgie:GNOME): notify-dbus.py,
-# with a click on the notification being "What's new"
+# notify-dbus.py on every desktop but Budgie (budgie:GNOME): on Ubuntu 26.04
+# and Mint 27 AppArmor confines notify-send (0.8.8) and denies its
+# GetCapabilities call (apparmor="DENIED" ... member="GetCapabilities"
+# label="notify-send" in the journal), so it drops the buttons, on GNOME and
+# Cinnamon alike (Mint 27, 28 Nov 2026). On GNOME (Ubuntu's is ubuntu:GNOME)
+# a click on the notification is "What's new" too.
 desk="${XDG_CURRENT_DESKTOP,,}"
+gnome=0
+[[ "$desk" == *gnome* && "$desk" != *budgie* ]] && gnome=1
 dbus=0
-if [[ "$desk" == *gnome* && "$desk" != *budgie* && -f "$HERE/notify-dbus.py" ]] \
+if [[ "$desk" != *budgie* && -f "$HERE/notify-dbus.py" ]] \
         && command -v python3 >/dev/null 2>&1 && python3 -c 'import gi' 2>/dev/null; then
     dbus=1
 fi
@@ -148,21 +156,24 @@ if (( dbus )) && (( ${#acts[@]} )); then
     way=dbus
     pairs=()
     for a in "${acts[@]}"; do pairs+=("${a%%=*}" "${a#*=}"); done
-    [[ -n "$url" ]] && pairs+=(default "$page_label")
+    (( gnome )) && [[ -n "$url" ]] && pairs+=(default "$page_label")
 elif notify-send --help 2>&1 | grep -q -- '--action'; then
     way=notify-send
-    opts=()
-    for a in "${acts[@]}"; do opts+=("--action=$a"); done
 else
     plain
     exit 0
 fi
 (( ${#acts[@]} )) || { plain; exit 0; }
+# notify-send's buttons: its way, and the fallback if D-Bus fails
+opts=()
+if notify-send --help 2>&1 | grep -q -- '--action'; then
+    for a in "${acts[@]}"; do opts+=("--action=$a"); done
+fi
 # With buttons, only the first line ("You have X.Y.Z."): they do the rest.
 # A reinstall's message is one paragraph, all of it needed.
 if [[ "$kind" != reinstall ]]; then
     msg="${msg%%$'\n'*}"
-    [[ $way == dbus && -n "$url" ]] && msg+=$'\n'"Click this notification to see what's new."
+    [[ $way == dbus ]] && (( gnome )) && [[ -n "$url" ]] && msg+=$'\n'"Click this notification to see what's new."
 fi
 
 # "What's new" shouldn't take "Update now" away: desktops close a
@@ -175,7 +186,15 @@ for (( n = 0; n < 20; n++ )); do
                  NOTIFY_SHOWN_FILE="$told_file" NOTIFY_SHOWN_TEXT="$told_version" \
                  python3 -I "$HERE/notify-dbus.py" 2 "$APPNAME" "$DBUS_ICON" "$title" "$msg" "${pairs[@]}")
         rc=$?
-        if (( rc == 2 )); then plain; break; fi     # couldn't show it that way: plainly, with the URL
+        if (( rc == 2 )); then
+            # Couldn't show it that way: notify-send's buttons where it may
+            # still draw them (not GNOME: notify-send drops them there),
+            # else plainly, with the URL
+            if (( ! gnome && ${#opts[@]} )); then
+                way=notify-send; (( n-- )); continue
+            fi
+            plain; break
+        fi
         [[ "$choice" == default ]] && choice=whatsnew
     else
         choice=$(wait_notify_send "${args[@]}" "${opts[@]}" "$title" "$msg")
