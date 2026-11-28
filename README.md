@@ -50,6 +50,8 @@ Each distro has two files in the [**latest release**](https://github.com/david-b
 
 </details>
 
+**Upgraded Mint 22 → 27 or Ubuntu 24.04 → 26.04?** The upgrade removes the driver built for the old release. The Manager tells you at login and its **Reinstall now** installs the right packages; or install the new release's packages from the table above.
+
 Fingerprint login (lock screen, `sudo`, admin prompts) is turned on at the first install, and updates leave it as you set it. You can turn it off later in the Manager (see [Turning Fingerprint Login On or Off](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/fingerprint-login.md#turning-fingerprint-login-on-or-off)).
 
 <details>

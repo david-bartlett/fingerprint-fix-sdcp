@@ -6,6 +6,11 @@
 #
 #   update_check.py --notify    one notification per new release, with buttons
 #                               to its GitHub page and the Fingerprint Manager
+#   update_check.py --release-check
+#                               after a release upgrade (Mint 22 -> 27, Ubuntu
+#                               24.04 -> 26.04): the packages here were built for
+#                               the old release; a notification with Reinstall
+#                               now, once per login session
 #
 # The hourly check is a user timer in each package (the driver's copy of this
 # file in /usr/lib/fingerprint-fix-sdcp/update/ runs only while the Manager
@@ -230,7 +235,9 @@ def newer_release(max_age=24 * 3600):
 UBUNTU_BASES = {"noble": "ubuntu24.04", "resolute": "ubuntu26.04"}
 
 
-def os_release(path="/etc/os-release"):
+def os_release(path=None):
+    # GBF_OS_RELEASE: another file, to try the release-upgrade notice (testing only)
+    path = path or os.environ.get("GBF_OS_RELEASE") or "/etc/os-release"
     fields = {}
     try:
         with open(path) as f:
@@ -459,6 +466,7 @@ def notify_once():
     user once about each new release."""
     if not _regular_user():
         return
+    release_check_notify()          # after a release upgrade (the driver on its own has no login check)
     _migrate_setting()
     # GitHub's answer is reused for 55 minutes, but not from before this
     # login: the first check of a session always asks (a release made while
@@ -623,7 +631,7 @@ def can_update_now():
     return terminal.find_terminal() is not None
 
 
-def update_now(version, url=""):
+def update_now(version, url="", reinstall=False):
     """Become the user's terminal running --install VERSION (from the
     notification). Returns False only when no terminal could be started.
 
@@ -638,7 +646,7 @@ def update_now(version, url=""):
     term = terminal.find_terminal()
     if term:
         argv = terminal.command_line(term, [sys.executable, "-I", os.path.realpath(__file__),
-                                            "--install", version])
+                                            "--reinstall" if reinstall else "--install", version])
         sys.stdout.flush()
         try:
             os.execvp(argv[0], argv)
@@ -652,13 +660,17 @@ def update_now(version, url=""):
     return False
 
 
-def install(version):
+def install(version, reinstall=False):
     """In the terminal: download and check this system's packages of
-    release VERSION, then hand over to update-in-terminal.sh to install them."""
+    release VERSION, then hand over to update-in-terminal.sh to install them.
+    reinstall: after a release upgrade, the same version for the release the
+    system is on now (not the one the installed packages were built for), and
+    the driver too when apt removed it."""
     import shutil
     import tempfile
     bold, red, off = "\033[1m", "\033[31m", "\033[0m"
-    title = f"Updating {update_name()} to {version}"
+    title = (f"Reinstalling {update_name()} {version} for {system_name()}" if reinstall
+             else f"Updating {update_name()} to {version}")
     print(("" if os.environ.get("GBF_OWN_TERMINAL") == "1" else f"\033]0;{title}\a")
           + f"{bold}{title}{off}\n", flush=True)
     folder = None
@@ -681,7 +693,15 @@ def install(version):
     # notification was still up): nothing to download. Read now, as an update
     # replaces the VERSION file this copy reads.
     mine = installed_version()
-    if version_key(mine) and version_key(version) and version_key(mine) >= version_key(version):
+    if reinstall and not release_mismatch():
+        print(f"{bold}{update_name()} {mine} is already the version for {system_name()}{off} - nothing to reinstall.")
+        if not own_terminal:
+            try:
+                input("\nPress Enter to close this window.")
+            except EOFError:
+                pass
+        return 0
+    if not reinstall and version_key(mine) and version_key(version) and version_key(mine) >= version_key(version):
         print(f"{bold}{update_name()} {mine} is already installed{off} - nothing to update.")
         if not own_terminal:
             import select                    # as update-in-terminal.sh: 10 s, or Enter
@@ -694,6 +714,8 @@ def install(version):
 
     fmt, dist = installed_package()
     mgr = manager_installed()
+    if reinstall and fmt == "deb":
+        fmt, dist = this_system(fields=os_release())     # the release it's on now
     if not fmt:
         return give_up("the Fingerprint Manager wasn't installed from a package." if mgr
                        else "the driver wasn't installed from a package.")
@@ -701,6 +723,8 @@ def install(version):
     if not assets:
         return give_up("the release's files couldn't be read from GitHub (no network?).")
     driver = any(os.path.isfile(m) for m in DRIVER_MARKERS)
+    if reinstall and _deb_status(FIX) == "removed":
+        driver = True                   # removed by the upgrade: install it again
     item = pick_asset(assets, version, fmt, dist, driver, mgr)
     if not item:
         return give_up(f"the release has no packages for this system ({fmt} {dist}).")
@@ -724,6 +748,114 @@ def install(version):
     if not mgr:
         os.environ["GBF_DRIVER_ONLY"] = "1"        # no Manager to restart
     os.execvp("bash", ["bash", os.path.join(HERE, "update-in-terminal.sh"), title, folder, cmd])
+
+
+# ── After a release upgrade: the packages were built for the old release ──────
+# A .deb is built for one release (1.0-1~ubuntu24.04), as its library
+# dependencies come from that release. Upgrading Mint 22 -> 27 or Ubuntu
+# 24.04 -> 26.04 can't keep those dependencies (Ubuntu 26.04 renamed libgusb2
+# to libgusb2a), so apt removes the driver and leaves the Manager, which has
+# none, with nothing to manage (seen on David's Mint, 28 Nov 2026). Or, if apt
+# kept it, the driver is still the old release's build. Either way the fix is
+# the same version's packages for the release the system is on now: Reinstall
+# now runs the Update steps with this system's release (--reinstall).
+# Debian-based only: rpm and Arch packages are rebuilt for the new release.
+RELEASE_NOTICE_UNIT = "fingerprint-fix-sdcp-release-check"
+RELEASE_NOTICE_SHOWN = "fingerprint-fix-sdcp-release-shown"     # in $XDG_RUNTIME_DIR: once per login
+
+
+def release_name(dist):
+    """ubuntu26.04 -> Ubuntu 26.04, debian13 -> Debian 13."""
+    m = re.fullmatch(r"([a-z]+)([0-9.]+)", dist or "")
+    return f"{m.group(1).capitalize()} {m.group(2)}" if m else dist
+
+
+def system_name(fields=None):
+    """This system as people know it: Linux Mint 27, Ubuntu 26.04."""
+    f = os_release() if fields is None else fields
+    name, version = f.get("NAME", ""), f.get("VERSION_ID", "")
+    return f"{name} {version}".strip() or f.get("PRETTY_NAME", "") or "this release"
+
+
+def _deb_status(package):
+    """'installed', 'removed' (removed, its settings left: what apt's
+    'Remove' during an upgrade leaves) or '' (never installed, or purged)."""
+    s = _run(["dpkg-query", "-W", "-f=${Status}", package])
+    if s == "install ok installed":
+        return "installed"
+    if s.endswith(" config-files"):
+        return "removed"
+    return ""
+
+
+def release_mismatch(fields=None):
+    """None, or what was found when the packages here were built for another
+    release of this system: {have, now, driver: installed|removed|'',
+    manager: bool, system}."""
+    fmt, have = installed_package()
+    if fmt != "deb" or not have:
+        return None
+    now_fmt, now = this_system(fields=os_release() if fields is None else fields)
+    if now_fmt != "deb" or not now or now == have:
+        return None
+    return {"have": have, "now": now, "driver": _deb_status(FIX),
+            "manager": manager_installed(), "system": system_name(fields)}
+
+
+def release_notice(m):
+    """(title, message) for release_mismatch()'s result."""
+    old, new, system = release_name(m["have"]), release_name(m["now"]), m["system"]
+    also = "" if system == new else f" ({new})"
+    if m["driver"] == "removed":
+        return (f"Reinstall the fingerprint driver for {system}",
+                f"Upgrading to {system} removed the driver built for {old}, so the fingerprint reader "
+                f"isn't working. Reinstall installs the {new} version of the driver"
+                + (" and the Manager." if m["manager"] else "."))
+    if m["driver"] == "installed":
+        return (f"Reinstall the fingerprint driver for {system}",
+                f"Your fingerprint driver was built for {old}, but this system is now {system}{also}. "
+                f"Reinstall the {new} version so it keeps working after updates.")
+    return (f"Reinstall the Fingerprint Manager for {system}",
+            f"The Fingerprint Manager was built for {old}, but this system is now {system}{also}. "
+            f"Reinstall the {new} version so it keeps working after updates.")
+
+
+def release_check_notify():
+    """At login (the Manager's login check, and the hourly check for the
+    driver on its own): the notification, once per login session; shown again
+    at the next login until it's fixed. Returns whether one was started."""
+    if not _regular_user():
+        return False
+    m = release_mismatch()
+    version = installed_version()
+    if not m or not version:
+        return False
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    flag = os.path.join(runtime, RELEASE_NOTICE_SHOWN) if runtime else None
+    if flag and os.path.exists(flag):
+        return False
+    title, msg = release_notice(m)
+    url = f"{REPO_URL}/releases/tag/v{version}"
+    helper = os.path.join(HERE, "notify-update.sh")
+    try:
+        if subprocess.run(["systemctl", "--user", "is-active", "--quiet", RELEASE_NOTICE_UNIT],
+                          timeout=15, capture_output=True).returncode == 0:
+            return False                    # already on screen
+        subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={RELEASE_NOTICE_UNIT}",
+                        "--setenv=NOTIFY_KIND=reinstall", helper, title, msg, url, version],
+                       check=True, timeout=15, capture_output=True)
+    except (OSError, subprocess.SubprocessError):
+        try:
+            subprocess.run(["notify-send", "-u", "critical", "-t", "0", "-a", "Samsung Galaxy Book Fixes",
+                            "-i", APP, title, f"{msg}\n{url}"], check=True, timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return False
+    if flag:
+        try:
+            open(flag, "w").close()
+        except OSError:
+            pass
+    return True
 
 
 # ── The command: galaxybook-fingerprint-manager update / updates … ───────────
@@ -797,12 +929,19 @@ if __name__ == "__main__":
         sys.exit(0 if can_update_now() else 1)
     elif len(args) in (2, 3) and args[0] == "--update-now":
         sys.exit(0 if update_now(*args[1:]) else 1)
+    elif len(args) in (2, 3) and args[0] == "--reinstall-now":
+        sys.exit(0 if update_now(*args[1:], reinstall=True) else 1)
     elif len(args) == 2 and args[0] == "--install":
         sys.exit(install(args[1]))
+    elif len(args) == 2 and args[0] == "--reinstall":
+        sys.exit(install(args[1], reinstall=True))
+    elif args == ["--release-check"]:
+        release_check_notify()
     elif args == ["--update"]:
         sys.exit(cmd_update())
     elif len(args) == 2 and args[0] == "--updates":
         sys.exit(cmd_updates(args[1]))
     else:
         sys.exit("Usage: update_check.py --notify | --can-update-now | --update-now VERSION [URL] | --install VERSION"
+                 " | --release-check | --reinstall-now VERSION [URL] | --reinstall VERSION"
                  " | --update | --updates on|off|status|check")
