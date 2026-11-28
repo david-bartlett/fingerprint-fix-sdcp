@@ -1,6 +1,6 @@
 # Reinstall after a release upgrade
 
-PR #<n> · Claude · 2026-11-28
+PR #192 · Claude · 2026-11-28
 
 ## What changed
 - `update_check.py --release-check`: when the installed `.deb`s were built for another release than the one in `/etc/os-release` (after Mint 22 → 27, Ubuntu 24.04 → 26.04), a notification with **Reinstall now** / **See the release**, once per login session, so again at every login until fixed. Three texts: driver removed by the upgrade, old driver kept, Manager only.
