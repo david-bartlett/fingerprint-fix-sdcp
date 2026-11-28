@@ -7,6 +7,8 @@
      Plain lines: the full detail, shown only in Full changelog.
      Every release, even a small one: at least one bold line. -->
 
+## Unreleased
+
 ## 2.15.2 — 2026-11-28
 
 - **After upgrading Mint 22 → 27 or Ubuntu 24.04 → 26.04:** a notification says the fingerprint driver needs reinstalling for the new release, with Reinstall now
