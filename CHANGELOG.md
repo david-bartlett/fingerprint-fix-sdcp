@@ -7,6 +7,8 @@
      Plain lines: the full detail, shown only in Full changelog.
      Every release, even a small one: at least one bold line. -->
 
+## Unreleased
+
 ## 2.15.3 — 2026-11-28
 
 - **Notification buttons on Mint 27 and Cinnamon:** the update and reinstall notifications have their buttons again
