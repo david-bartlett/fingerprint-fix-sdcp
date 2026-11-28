@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- **Switching desktops:** the login checks and update notifications start for each login, even when the session before hasn't finished closing
+- On desktops that don't start systemd's graphical session themselves (Cinnamon, MATE, Xfce), a small helper starts it at login. If the previous session was still closing (a MATE session stayed "closing" on Mint 27), the helper found it already started and did nothing, so this fix's user services kept running for the old session or didn't start. The helper now starts the graphical session again when it was started before this login, and passes the new session's details to it every time. GNOME and KDE Plasma manage their own and are left alone. The same helper is shared with fnkeys-fix-book5, galaxybook-fan and galaxybook-intel-camera, which get the same change
+
 ## 2.15.3 — 2026-11-28
 
 - **Notification buttons on Mint 27 and Cinnamon:** the update and reinstall notifications have their buttons again
