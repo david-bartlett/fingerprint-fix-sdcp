@@ -21,6 +21,10 @@
 # of its own), so a stray click never starts an install.
 # Shipped in both packages (the driver's copy is used when only it is
 # installed).
+# NOTIFY_KIND=reinstall (update_check.py --release-check, after a release
+# upgrade): "Reinstall now" (--reinstall-now: the same VERSION for the release
+# the system is on now) and "See the release"; the whole MESSAGE is shown, and
+# it isn't closed when the installed VERSION matches (it already does).
 # =============================================================================
 title="${1:?Usage: $0 TITLE MESSAGE URL [VERSION]}"; msg="${2:-}"; url="${3:-}"; version="${4:-}"
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -62,12 +66,18 @@ told() {
 }
 
 # The buttons, as KEY=LABEL
+kind="${NOTIFY_KIND:-update}"
+if [[ "$kind" == reinstall ]]; then
+    update_label="Reinstall now"; page_label="See the release"; update_arg=--reinstall-now
+else
+    update_label="Update now"; page_label="What's new"; update_arg=--update-now
+fi
 acts=()
 if [[ -n "$version" && -f "$HERE/update_check.py" ]] \
         && python3 -I "$HERE/update_check.py" --can-update-now 2>/dev/null; then
-    acts+=("update=Update now")
+    acts+=("update=$update_label")
 fi
-[[ -n "$url" ]] && acts+=("whatsnew=What's new")
+[[ -n "$url" ]] && acts+=("whatsnew=$page_label")
 
 # GNOME (Ubuntu's is ubuntu:GNOME; not Budgie, budgie:GNOME): notify-dbus.py,
 # with a click on the notification being "What's new"
@@ -81,7 +91,7 @@ fi
 # Updated another way while it's on screen (the Manager's Update, a command,
 # the files installed by hand): close it. VERSION is the announced version;
 # the installed one is the VERSION file next to this lib/ folder.
-watch="$HERE/../VERSION"; [[ -f "$watch" ]] || watch=""
+watch="$HERE/../VERSION"; [[ -f "$watch" && "$kind" != reinstall ]] || watch=""
 updated() {
     local have
     [[ -n "$version" && -n "$watch" ]] || return 1
@@ -138,7 +148,7 @@ if (( dbus )) && (( ${#acts[@]} )); then
     way=dbus
     pairs=()
     for a in "${acts[@]}"; do pairs+=("${a%%=*}" "${a#*=}"); done
-    [[ -n "$url" ]] && pairs+=(default "What's new")
+    [[ -n "$url" ]] && pairs+=(default "$page_label")
 elif notify-send --help 2>&1 | grep -q -- '--action'; then
     way=notify-send
     opts=()
@@ -148,9 +158,12 @@ else
     exit 0
 fi
 (( ${#acts[@]} )) || { plain; exit 0; }
-# With buttons, only the first line ("You have X.Y.Z."): they do the rest
-msg="${msg%%$'\n'*}"
-[[ $way == dbus && -n "$url" ]] && msg+=$'\n'"Click this notification to see what's new."
+# With buttons, only the first line ("You have X.Y.Z."): they do the rest.
+# A reinstall's message is one paragraph, all of it needed.
+if [[ "$kind" != reinstall ]]; then
+    msg="${msg%%$'\n'*}"
+    [[ $way == dbus && -n "$url" ]] && msg+=$'\n'"Click this notification to see what's new."
+fi
 
 # "What's new" shouldn't take "Update now" away: desktops close a
 # notification when one of its buttons is pressed, so after opening the page
@@ -177,7 +190,7 @@ for (( n = 0; n < 20; n++ )); do
             # terminal): this runs in a systemd-run service, which stops
             # everything in it once its main process ends, so a terminal
             # left behind by a finished script was closed at once.
-            exec python3 -I "$HERE/update_check.py" --update-now "$version" "$url" ;;
+            exec python3 -I "$HERE/update_check.py" "$update_arg" "$version" "$url" ;;
         whatsnew)
             xdg-open "$url" >/dev/null 2>&1 &         # (not the browser's own messages)
             sleep 2 ;;

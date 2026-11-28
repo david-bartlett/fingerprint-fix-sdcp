@@ -86,4 +86,10 @@ if LIST=$(timeout 15 fprintd-list "$USER" 2>/dev/null); then
     fi
 fi
 
+# After a release upgrade (Mint 22 -> 27, Ubuntu 24.04 -> 26.04) the packages
+# here were built for the old release, and apt may have removed the driver:
+# a notification with Reinstall now, at every login until it's fixed (the
+# reader doesn't work until then). update_check.py starts it on its own.
+python3 -I "@MGR_DIR@/lib/update_check.py" --release-check 2>/dev/null || true
+
 # New releases: the hourly update-check timers (see update_check.py), not here.
