@@ -7,7 +7,7 @@
      Plain lines: the full detail, shown only in Full changelog.
      Every release, even a small one: at least one bold line. -->
 
-## Unreleased
+## 2.15.2 — 2026-11-28
 
 - **After upgrading Mint 22 → 27 or Ubuntu 24.04 → 26.04:** a notification says the fingerprint driver needs reinstalling for the new release, with Reinstall now
 - The packages are built per release, and the upgrade can't keep the old release's library dependencies, so apt removes the driver (the reader stops working) or keeps the old build. At each login until it's fixed, the Manager's login check (or, with only the driver, its update check) notices the installed packages were built for another release and shows the notification. Reinstall now downloads and installs the same version's packages for the release the system is on now, the driver included, as Update does. Nothing changes on Fedora or Arch, or for an `install.sh` copy.
