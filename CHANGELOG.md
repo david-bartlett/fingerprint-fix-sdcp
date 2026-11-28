@@ -7,7 +7,7 @@
      Plain lines: the full detail, shown only in Full changelog.
      Every release, even a small one: at least one bold line. -->
 
-## Unreleased
+## 2.15.3 — 2026-11-28
 
 - **Notification buttons on Mint 27 and Cinnamon:** the update and reinstall notifications have their buttons again
 - On Ubuntu 26.04 and Mint 27, AppArmor stops `notify-send` asking the desktop whether it shows buttons, so `notify-send` left them out: no **Update now**, **What's new**, **Reinstall now** or **Open Fingerprint Manager**. GNOME already got its buttons another way (`notify-dbus.py`, straight over D-Bus); now every desktop but Budgie does, with `notify-send` as the fallback. Clicking the notification itself stays GNOME-only
