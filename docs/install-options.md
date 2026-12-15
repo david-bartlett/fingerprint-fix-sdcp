@@ -84,4 +84,6 @@ sudo bash install.sh
 
 The installer checks your distro, installs the build packages it needs, builds the driver and sets everything up; at the end it offers to open the Manager. It works on Fedora, Debian / Ubuntu and their derivatives (Linux Mint, Zorin, Pop!_OS, MX Linux…) and Arch-based distros. `/etc/samsung-galaxybook-egismoc-sdcp.installed` records the installed version, the driver commit, its date and where it came from. Each release builds one tested driver commit (see [Releases](https://github.com/david-bartlett/fingerprint-fix-sdcp/releases) and [CHANGELOG.md](../CHANGELOG.md)).
 
+**Only one part:** `sudo bash install.sh --driver-only` installs only the driver (see [Using the driver on its own](driver-only.md)), and `--manager-only` only the Manager. `uninstall.sh` takes the same options, to remove one part and keep the other.
+
 **Updating:** in the `fingerprint-fix-sdcp` folder, run `git pull`, then `sudo bash install.sh` again. Enrolled fingerprints are kept.

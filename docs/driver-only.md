@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-The driver (`fingerprint-fix-sdcp`) is all you need to use the fingerprint reader. This guide is for when you've installed it without the Galaxy Book Fingerprint Manager.
+The driver (`fingerprint-fix-sdcp`) is all you need to use the fingerprint reader. This guide is for when you've installed it without the Galaxy Book Fingerprint Manager, for example with `sudo bash install.sh --driver-only`.
 
 ## What you get
 
@@ -16,7 +16,19 @@ The driver (`fingerprint-fix-sdcp`) is all you need to use the fingerprint reade
 | | The boot check (warns when Windows deletes your fingerprints) |
 | | Fingerprints shared between distros automatically |
 
-To install it, see [Installing only one package](install-options.md#installing-only-one-package).
+## Installing only the driver
+
+From a clone of the repository, on any supported distro:
+
+```bash
+git clone https://github.com/david-bartlett/fingerprint-fix-sdcp
+cd fingerprint-fix-sdcp
+sudo bash install.sh --driver-only
+```
+
+To remove only the driver later, `sudo bash uninstall.sh --driver-only` from the same folder. The Manager can be added at any time with `sudo bash install.sh --manager-only`.
+
+Or with the release packages: install only the driver's file, `fingerprint-fix-sdcp`, from the [latest release](https://github.com/david-bartlett/fingerprint-fix-sdcp/releases/latest). See [Installing only one package](install-options.md#installing-only-one-package) and [Only one package on Arch](install-options.md#only-one-package-on-arch).
 
 ## Enrolling a fingerprint
 

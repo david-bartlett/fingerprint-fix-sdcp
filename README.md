@@ -13,7 +13,7 @@ Makes the fingerprint reader work on Linux on the **Samsung Galaxy Book4 and Boo
 >
 > Each works on its own. The install commands below install both; leave out the Manager's file for the driver alone.
 >
-> The software can also be installed by cloning the repo and running `install.sh`: see [Other distros: install.sh](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/install-options.md#other-distros-installsh).
+> Install with `install.sh` from a clone of the repository, or with the ready-made packages from the latest release: see [Install](#install).
 
 ## Documentation
 
@@ -34,7 +34,21 @@ Makes the fingerprint reader work on Linux on the **Samsung Galaxy Book4 and Boo
 
 ## Install
 
-Each distro has two files in the [**latest release**](https://github.com/david-bartlett/fingerprint-fix-sdcp/releases/latest): the driver and the Manager. Download the files for your distro, open a terminal in that folder and run the command. It installs both; for the driver alone, leave out the Manager's file. On Arch-based distros, use the driver's own `PKGBUILD-driver` instead: see [Only one package on Arch](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/install-options.md#only-one-package-on-arch).
+Clone the repository and run the installer. It checks your laptop and distro, installs the build packages it needs, builds the driver and sets everything up. It needs `git` and an internet connection, and works on Fedora, Debian / Ubuntu and their derivatives (Linux Mint, Zorin OS, MX Linux…) and Arch-based distros:
+
+```bash
+git clone https://github.com/david-bartlett/fingerprint-fix-sdcp
+cd fingerprint-fix-sdcp
+sudo bash install.sh                  # the driver and the Manager
+sudo bash install.sh --driver-only    # only the driver: enrol in your desktop's settings
+sudo bash install.sh --manager-only   # only the Manager, e.g. added later
+```
+
+With `--driver-only`, see [Using the driver on its own](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/driver-only.md). More options: [Other distros: install.sh](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/install-options.md#other-distros-installsh).
+
+### Or with the release packages
+
+If you'd rather not build, each distro has two ready-made files in the [**latest release**](https://github.com/david-bartlett/fingerprint-fix-sdcp/releases/latest): the driver and the Manager. Download the files for your distro, open a terminal in that folder and run the command. It installs both; for the driver alone, leave out the Manager's file. On Arch-based distros, use the driver's own `PKGBUILD-driver` instead: see [Only one package on Arch](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/install-options.md#only-one-package-on-arch).
 
 <details>
 <summary>Expand for a list of package names for each distro</summary>
@@ -52,6 +66,8 @@ Each distro has two files in the [**latest release**](https://github.com/david-b
 
 **Upgraded Mint 22 → 27 or Ubuntu 24.04 → 26.04?** The upgrade removes the driver built for the old release. The Manager tells you at login and its **Reinstall now** installs the right packages; or install the new release's packages from the table above.
 
+### Fingerprint login
+
 Fingerprint login (lock screen, `sudo`, admin prompts) is turned on at the first install, and updates leave it as you set it. You can turn it off later in the Manager (see [Turning Fingerprint Login On or Off](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/fingerprint-login.md#turning-fingerprint-login-on-or-off)).
 
 <details>
@@ -59,10 +75,10 @@ Fingerprint login (lock screen, `sudo`, admin prompts) is turned on at the first
 
 | Distro | Command |
 | --- | --- |
+| Any, with install.sh | `sudo FPRINT_PAM=0 bash install.sh` (also with `--driver-only`) |
 | Fedora | `sudo FPRINT_PAM=0 dnf install ./fingerprint-fix-sdcp-*.rpm ./galaxybook-fingerprint-manager-*.rpm` |
 | Ubuntu, Linux Mint, Zorin OS, Debian, MX Linux | `sudo FPRINT_PAM=0 apt install ./fingerprint-fix-sdcp_*.deb ./galaxybook-fingerprint-manager_*.deb` |
 | Arch, CachyOS, EndeavourOS | `makepkg -s`, then `sudo FPRINT_PAM=0 pacman -U ./*.pkg.tar.zst` (`makepkg -si` ignores `FPRINT_PAM=0`) |
-| Any, with install.sh | `sudo FPRINT_PAM=0 bash install.sh` |
 
 </details>
 
@@ -70,20 +86,27 @@ Once installed, **[enrol a fingerprint](https://github.com/david-bartlett/finger
 
 ## Uninstall
 
-Remove both packages with your package manager, or use `uninstall.sh` if you installed with `install.sh`:
+From the `fingerprint-fix-sdcp` folder you installed from:
+
+```bash
+sudo bash uninstall.sh                  # the driver and the Manager
+sudo bash uninstall.sh --driver-only    # only the driver (the Manager stays)
+sudo bash uninstall.sh --manager-only   # only the Manager (the driver stays)
+```
+
+Installed with the packages? Remove them with your package manager (both names, or just one to keep the other):
 
 ```bash
 sudo dnf remove fingerprint-fix-sdcp galaxybook-fingerprint-manager      # Fedora
 sudo apt remove fingerprint-fix-sdcp galaxybook-fingerprint-manager      # Ubuntu, Mint, Debian, MX
 sudo pacman -R fingerprint-fix-sdcp galaxybook-fingerprint-manager       # Arch, CachyOS
-sudo bash uninstall.sh                                                   # install.sh, from its folder
 ```
 
-Enrolled fingerprints are always kept, so reinstalling uses them again. To remove only the driver or only the Manager, see [Uninstalling](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/uninstall.md).
+Enrolled fingerprints are always kept, so reinstalling uses them again. See [Uninstalling](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/uninstall.md) for the details.
 
 ## Updating
 
-You're told about each new release with a notification, checked 30 seconds after login and then hourly. Nothing is installed until you choose to: click **Update now**, or run `galaxybook-fingerprint-manager update` in a terminal (`fingerprint-fix-sdcp update` if you only have the driver). Installed with `install.sh`: `git pull`, then `sudo bash install.sh` again. Enrolled fingerprints are always kept. See [Updating](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/updating.md) for the details.
+You're told about each new release with a notification, checked 30 seconds after login and then hourly. Nothing is installed until you choose to: click **Update now**, or run `galaxybook-fingerprint-manager update` in a terminal (`fingerprint-fix-sdcp update` if you only have the driver). With `install.sh`: `git pull` in its folder, then `sudo bash install.sh` again (with `--driver-only` or `--manager-only` if that's what you installed). Enrolled fingerprints are always kept. See [Updating](https://github.com/david-bartlett/fingerprint-fix-sdcp/blob/main/docs/updating.md) for the details.
 
 ## Supported Hardware
 
